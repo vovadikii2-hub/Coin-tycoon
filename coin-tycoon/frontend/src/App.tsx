@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Building2, Coins, Gift, Users, Zap, Trophy, ChevronRight, Plus, CheckCircle2, BriefcaseBusiness, Sparkles } from 'lucide-react'
-
+import { supabase } from './supabase'
 type Tab = 'home' | 'business' | 'tasks' | 'friends'
 type Biz = { id: string; name: string; icon: string; cost: number; income: number; description: string }
 type State = { coins: number; owned: Record<string, number>; lastClaim: number; completed: string[]; referrals: number }
@@ -29,6 +29,40 @@ const money = (s: State) => Math.min(8 * 60 * 60, Math.max(0, (Date.now() - s.la
 export default function App() {
   const [tab, setTab] = useState<Tab>('home')
   const [state, setState] = useState<State>(loadState)
+  const [businessList, setBusinessList] = useState<Biz[]>(businesses)
+  useEffect(() => {
+  let active = true
+
+  const loadBusinesses = async () => {
+    const { data, error } = await supabase
+      .from('businesses')
+      .select('name, description, base_price, income_per_hour')
+      .eq('is_active', true)
+
+    if (error || !data || !active) return
+
+    const updated = data.map((b) => {
+      const local = businesses.find((x) => x.name === b.name)
+
+      return {
+        id: local?.id ?? b.name,
+        name: b.name,
+        icon: local?.icon ?? '',
+        cost: Number(b.base_price),
+        income: Number(b.income_per_hour),
+        description: b.description ?? ''
+      }
+    })
+
+    setBusinessList(updated)
+  }
+
+  loadBusinesses()
+
+  return () => {
+    active = false
+  }
+}, [])
   const [now, setNow] = useState(Date.now())
   const [notice, setNotice] = useState('')
   const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user
